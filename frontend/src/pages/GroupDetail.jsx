@@ -131,11 +131,18 @@ export default function GroupDetail() {
         <div>
           <span className="eyebrow">Grupo de estudo</span>
           <h1>{group?.name || 'Grupo de estudo'}</h1>
-          <p>Conheça o grupo, seus integrantes e participe das atividades.</p>
+          <p>Converse com os integrantes, tire dúvidas e compartilhe conhecimentos.</p>
         </div>
-        <Link className="button button-outline" to="/groups">
-          ← Voltar para grupos
-        </Link>
+        <div className="page-heading-actions">
+          {group?.is_member && (
+            <Link className="button button-primary" to={`/groups/${groupId}/chat`}>
+              Abrir chat
+            </Link>
+          )}
+          <Link className="button button-outline" to="/groups">
+            ← Voltar para grupos
+          </Link>
+        </div>
       </div>
 
       {error && <div className="alert alert-error" role="alert">{error}</div>}
@@ -204,49 +211,48 @@ export default function GroupDetail() {
             </div>
           </section>
 
-          <aside className="panel profile-side">
-            <h3>Participação</h3>
-            {group.is_member ? (
-              <p className="muted">
-                Você participa deste grupo
-                {group.is_admin ? ' como administrador.' : '.'}
-              </p>
-            ) : group.has_pending_request ? (
-              <>
-                <p className="muted">Sua solicitação está aguardando aprovação.</p>
-                <span className="status-badge status-badge-pending">
-                  Solicitação pendente
-                </span>
-              </>
-            ) : group.join_policy === 'approval' ? (
-              <>
-                <p className="muted">
-                  Este grupo exige aprovação. Envie uma solicitação para participar.
-                </p>
-                <button
-                  type="button"
-                  className="button button-primary button-full"
-                  disabled={busy}
-                  onClick={() => handleJoinOrRequest('request')}
-                >
-                  {busy ? 'Enviando...' : 'Solicitar participação'}
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="muted">Este grupo permite entrada direta.</p>
-                <button
-                  type="button"
-                  className="button button-primary button-full"
-                  disabled={busy}
-                  onClick={() => handleJoinOrRequest('join')}
-                >
-                  {busy ? 'Entrando...' : 'Entrar no grupo'}
-                </button>
-              </>
-            )}
+          {!group.is_member && (
+            <aside className="panel profile-side">
+              <h3>Participação</h3>
+              {group.has_pending_request ? (
+                <>
+                  <p className="muted">Sua solicitação está aguardando aprovação.</p>
+                  <span className="status-badge status-badge-pending">
+                    Solicitação pendente
+                  </span>
+                </>
+              ) : group.join_policy === 'approval' ? (
+                <>
+                  <p className="muted">
+                    Este grupo exige aprovação. Envie uma solicitação para participar.
+                  </p>
+                  <button
+                    type="button"
+                    className="button button-primary button-full"
+                    disabled={busy}
+                    onClick={() => handleJoinOrRequest('request')}
+                  >
+                    {busy ? 'Enviando...' : 'Solicitar participação'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="muted">Este grupo permite entrada direta.</p>
+                  <button
+                    type="button"
+                    className="button button-primary button-full"
+                    disabled={busy}
+                    onClick={() => handleJoinOrRequest('join')}
+                  >
+                    {busy ? 'Entrando...' : 'Entrar no grupo'}
+                  </button>
+                </>
+              )}
+            </aside>
+          )}
 
-            {group.is_admin && (
+          {group.is_admin && (
+            <aside className="panel profile-side">
               <div className="requests-section">
                 <h3>Solicitações pendentes</h3>
                 {pendingRequests.length === 0 ? (
@@ -282,8 +288,8 @@ export default function GroupDetail() {
                   </ul>
                 )}
               </div>
-            )}
-          </aside>
+            </aside>
+          )}
         </div>
       )}
     </div>

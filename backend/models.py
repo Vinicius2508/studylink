@@ -159,6 +159,33 @@ class JoinRequestOut(BaseModel):
     decided_by: Optional[int] = None
 
 
+class GroupMessageCreate(BaseModel):
+    """A message written by a group member."""
+
+    content: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("content")
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        """Trim the message and reject values that are blank after trimming."""
+        value = value.strip()
+        if not value:
+            raise ValueError("Escreva uma mensagem antes de enviar.")
+        return value
+
+
+class GroupMessageOut(BaseModel):
+    """A group message with its author and the current user's ownership flag."""
+
+    id: int
+    group_id: int
+    user_id: int
+    author_name: Optional[str] = None
+    content: str
+    created_at: datetime
+    is_own: bool = False
+
+
 class StudentOut(BaseModel):
     """Academic data of a student that can be seen by other students."""
 

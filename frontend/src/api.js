@@ -138,6 +138,21 @@ export const groupsApi = {
     return apiFetch(`/groups/${encodeURIComponent(groupId)}/members`, { token });
   },
 
+  messages(groupId, token, { limit = 50, offset = 0 } = {}) {
+    return apiFetch(`/groups/${encodeURIComponent(groupId)}/messages`, {
+      token,
+      params: { limit, offset },
+    });
+  },
+
+  sendMessage(groupId, content, token) {
+    return apiFetch(`/groups/${encodeURIComponent(groupId)}/messages`, {
+      method: 'POST',
+      token,
+      body: { content },
+    });
+  },
+
   join(groupId, token) {
     return apiFetch(`/groups/${encodeURIComponent(groupId)}/join`, {
       method: 'POST',

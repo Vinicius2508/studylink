@@ -81,6 +81,21 @@ _SCHEMA_STATEMENTS = (
     CREATE UNIQUE INDEX IF NOT EXISTS group_join_requests_one_pending
         ON group_join_requests (group_id, user_id) WHERE status = 'pending'
     """,
+    """
+    CREATE TABLE IF NOT EXISTS group_messages (
+        id SERIAL PRIMARY KEY,
+        group_id INTEGER NOT NULL
+            REFERENCES study_groups(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL
+            REFERENCES users(id) ON DELETE CASCADE,
+        content TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS group_messages_group_created
+        ON group_messages (group_id, created_at, id)
+    """,
     # Idempotent upgrade for databases created before the join policy existed.
     """
     ALTER TABLE study_groups ADD COLUMN IF NOT EXISTS join_policy TEXT NOT NULL

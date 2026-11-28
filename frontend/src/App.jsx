@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import CreateGroup from './pages/CreateGroup.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import EditProfile from './pages/EditProfile.jsx';
+import GroupChat from './pages/GroupChat.jsx';
 import GroupDetail from './pages/GroupDetail.jsx';
 import Groups from './pages/Groups.jsx';
 import Home from './pages/Home.jsx';
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="groups" element={<Groups />} />
           <Route path="groups/new" element={<CreateGroup />} />
           <Route path="groups/:groupId" element={<GroupDetail />} />
+          <Route path="groups/:groupId/chat" element={<GroupChat />} />
           <Route path="profile" element={<Profile />} />
           <Route path="profile/edit" element={<EditProfile />} />
         </Route>
