@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 _MAX_LIST_ITEMS = 50
 _MAX_ITEM_LENGTH = 100
@@ -159,23 +159,67 @@ class JoinRequestOut(BaseModel):
     decided_by: Optional[int] = None
 
 
-class GroupMessageCreate(BaseModel):
-    """A message written by a group member."""
+class GroupAttachmentLink(BaseModel):
+    """A link attached to a chat message."""
 
-    content: str = Field(min_length=1, max_length=2000)
+    title: str = Field(min_length=1, max_length=120)
+    url: str = Field(min_length=1, max_length=2048)
 
-    @field_validator("content")
+    @field_validator("title")
     @classmethod
-    def strip_required_text(cls, value: str) -> str:
-        """Trim the message and reject values that are blank after trimming."""
+    def strip_title(cls, value: str) -> str:
+        """Trim the title and reject values that are blank after trimming."""
         value = value.strip()
         if not value:
-            raise ValueError("Escreva uma mensagem antes de enviar.")
+            raise ValueError("Informe um título para o anexo.")
+        return value
+
+    @field_validator("url")
+    @classmethod
+    def normalize_url(cls, value: str) -> str:
+        """Require an http(s) link for shared materials."""
+        value = value.strip()
+        if not value.lower().startswith(("http://", "https://")):
+            raise ValueError("O link deve começar com http:// ou https://")
         return value
 
 
+class GroupAttachmentOut(BaseModel):
+    """A link or file attached to a group chat message."""
+
+    id: int
+    message_id: int
+    group_id: int
+    kind: str
+    title: str
+    url: Optional[str] = None
+    file_name: Optional[str] = None
+    file_size: Optional[int] = None
+    content_type: Optional[str] = None
+
+
+class GroupMessageCreate(BaseModel):
+    """A message written by a group member, optionally with a link attachment."""
+
+    content: str = Field(default="", max_length=2000)
+    attachment: Optional[GroupAttachmentLink] = None
+
+    @field_validator("content")
+    @classmethod
+    def strip_content(cls, value: str) -> str:
+        """Trim the message text."""
+        return value.strip()
+
+    @model_validator(mode="after")
+    def require_text_or_attachment(self):
+        """Allow an attachment-only message, but never an empty message."""
+        if not self.content and self.attachment is None:
+            raise ValueError("Escreva uma mensagem ou anexe um material.")
+        return self
+
+
 class GroupMessageOut(BaseModel):
-    """A group message with its author and the current user's ownership flag."""
+    """A group message with its author, ownership flag and attachments."""
 
     id: int
     group_id: int
@@ -184,6 +228,7 @@ class GroupMessageOut(BaseModel):
     content: str
     created_at: datetime
     is_own: bool = False
+    attachments: List[GroupAttachmentOut] = Field(default_factory=list)
 
 
 class StudentOut(BaseModel):

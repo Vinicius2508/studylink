@@ -96,6 +96,27 @@ _SCHEMA_STATEMENTS = (
     CREATE INDEX IF NOT EXISTS group_messages_group_created
         ON group_messages (group_id, created_at, id)
     """,
+    """
+    CREATE TABLE IF NOT EXISTS group_attachments (
+        id SERIAL PRIMARY KEY,
+        message_id INTEGER NOT NULL
+            REFERENCES group_messages(id) ON DELETE CASCADE,
+        group_id INTEGER NOT NULL
+            REFERENCES study_groups(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('link', 'file')),
+        title TEXT NOT NULL,
+        url TEXT,
+        file_name TEXT,
+        content_type TEXT,
+        file_data BYTEA,
+        file_size INTEGER,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS group_attachments_message
+        ON group_attachments (message_id, id)
+    """,
     # Idempotent upgrade for databases created before the join policy existed.
     """
     ALTER TABLE study_groups ADD COLUMN IF NOT EXISTS join_policy TEXT NOT NULL

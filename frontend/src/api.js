@@ -20,13 +20,14 @@ function errorMessage(payload) {
   return 'Não foi possível completar a solicitação.';
 }
 
-async function apiFetch(path, { method = 'GET', token, body, params } = {}) {
+async function apiFetch(path, { method = 'GET', token, body, params, responseType } = {}) {
   if (!API_URL) {
     throw new Error('Backend não configurado: defina VITE_API_URL no Vercel.');
   }
 
-  const headers = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  const headers = { Accept: responseType === 'blob' ? '*/*' : 'application/json' };
+  if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let url = `${API_URL}${path}`;
@@ -49,13 +50,21 @@ async function apiFetch(path, { method = 'GET', token, body, params } = {}) {
     response = await fetch(url, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
     });
   } catch {
     throw new Error('Não foi possível conectar ao servidor. Tente novamente em instantes.');
   }
 
   if (response.status === 204) return null;
+
+  if (responseType === 'blob') {
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      throw new Error(errorMessage(payload));
+    }
+    return response.blob();
+  }
 
   const payload = await response.json().catch(() => null);
   if (!response.ok) throw new Error(errorMessage(payload));
@@ -145,12 +154,30 @@ export const groupsApi = {
     });
   },
 
-  sendMessage(groupId, content, token) {
+  sendMessage(groupId, { content = '', attachment = null } = {}, token) {
     return apiFetch(`/groups/${encodeURIComponent(groupId)}/messages`, {
       method: 'POST',
       token,
-      body: { content },
+      body: { content, attachment },
     });
+  },
+
+  sendFileMessage(groupId, { file, content = '' }, token) {
+    const formData = new FormData();
+    formData.append('content', content);
+    formData.append('file', file);
+    return apiFetch(`/groups/${encodeURIComponent(groupId)}/messages/file`, {
+      method: 'POST',
+      token,
+      body: formData,
+    });
+  },
+
+  downloadAttachment(groupId, attachmentId, token) {
+    return apiFetch(
+      `/groups/${encodeURIComponent(groupId)}/attachments/${encodeURIComponent(attachmentId)}/download`,
+      { token, responseType: 'blob' },
+    );
   },
 
   join(groupId, token) {

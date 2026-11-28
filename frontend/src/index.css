@@ -1687,10 +1687,18 @@ p {
   flex: 0 0 auto;
   width: 34px;
   height: 34px;
+  border: 0;
   border-radius: 50%;
   background: var(--canvas);
   color: var(--muted);
   font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.chat-composer-plus:hover,
+.chat-composer-plus.active {
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .chat-composer textarea {
@@ -1758,6 +1766,203 @@ p {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Chat attachments */
+
+.chat-attach-panel {
+  flex: 0 0 auto;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.chat-attach-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.chat-attach-tabs > button:not(.chat-attach-close) {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chat-attach-tabs > button.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.chat-attach-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.chat-attach-close:hover {
+  background: var(--canvas);
+}
+
+.chat-attach-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-attach-form input:not([type='file']) {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: none;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 0.84rem;
+}
+
+.chat-attach-form input:not([type='file']):focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+.chat-attach-file {
+  display: block;
+  flex: 1 1 180px;
+  overflow: hidden;
+  padding: 8px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chat-attach-file:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.chat-attach-form .button {
+  flex: 0 0 auto;
+}
+
+.chat-attach-hint {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.chat-attach-caption-hint {
+  display: block;
+  margin: 8px 0 0;
+}
+
+.chat-attachments {
+  display: grid;
+  gap: 6px;
+  min-width: 180px;
+  margin-top: 6px;
+}
+
+.chat-attachment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.chat-bubble-own .chat-attachment {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.chat-attachment-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  font-size: 0.9rem;
+}
+
+.chat-bubble-own .chat-attachment-icon {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.chat-attachment-body {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chat-attachment-body a,
+.chat-attachment-body button {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chat-attachment-body a:hover,
+.chat-attachment-body button:hover {
+  text-decoration: underline;
+}
+
+.chat-bubble-own .chat-attachment-body a,
+.chat-bubble-own .chat-attachment-body button {
+  color: #fff;
+}
+
+.chat-attachment-meta {
+  color: var(--muted);
+  font-size: 0.68rem;
+  overflow-wrap: anywhere;
+}
+
+.chat-bubble-own .chat-attachment-meta,
+.chat-bubble-own .chat-attachment-arrow {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.chat-attachment-arrow {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 /* States */

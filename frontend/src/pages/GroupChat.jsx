@@ -43,6 +43,13 @@ function messageDay(value) {
   });
 }
 
+function formatFileSize(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export default function GroupChat() {
   const { groupId } = useParams();
   const { token } = useAuth();
@@ -57,8 +64,15 @@ export default function GroupChat() {
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [chatReloadKey, setChatReloadKey] = useState(0);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [attachMode, setAttachMode] = useState('link');
+  const [linkTitle, setLinkTitle] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
   const chatOffsetRef = useRef(0);
   const threadRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const scrollAnchorRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -101,9 +115,10 @@ export default function GroupChat() {
         setHasOlderMessages(data.length === CHAT_PAGE_SIZE);
         setChatError('');
         setMessages((current) => {
+          // The API already returns chronological order: oldest first, newest last.
           const freshIds = new Set(data.map((message) => message.id));
           return [
-            ...data.slice().reverse(),
+            ...data,
             ...current.filter((message) => !freshIds.has(message.id)),
           ];
         });
@@ -125,8 +140,29 @@ export default function GroupChat() {
 
   useEffect(() => {
     const thread = threadRef.current;
-    if (thread) thread.scrollTop = thread.scrollHeight;
+    if (!thread) return;
+
+    const anchor = scrollAnchorRef.current;
+    if (anchor) {
+      thread.scrollTop = anchor.scrollTop + (thread.scrollHeight - anchor.scrollHeight);
+      scrollAnchorRef.current = null;
+      return;
+    }
+
+    thread.scrollTop = thread.scrollHeight;
   }, [messages]);
+
+  function appendSentMessage(sent) {
+    setMessages((current) => [...current.filter((message) => message.id !== sent.id), sent]);
+  }
+
+  function resetAttachments() {
+    setAttachOpen(false);
+    setLinkTitle('');
+    setLinkUrl('');
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
 
   async function handleLoadOlderMessages() {
     setLoadingOlder(true);
@@ -139,10 +175,18 @@ export default function GroupChat() {
       });
       chatOffsetRef.current += data.length;
       setHasOlderMessages(data.length === CHAT_PAGE_SIZE);
+      const thread = threadRef.current;
+      if (thread) {
+        scrollAnchorRef.current = {
+          scrollTop: thread.scrollTop,
+          scrollHeight: thread.scrollHeight,
+        };
+      }
       setMessages((current) => {
+        // Older pages stay above the current ones, also in chronological order.
         const knownIds = new Set(current.map((message) => message.id));
         return [
-          ...data.slice().reverse().filter((message) => !knownIds.has(message.id)),
+          ...data.filter((message) => !knownIds.has(message.id)),
           ...current,
         ];
       });
@@ -162,9 +206,9 @@ export default function GroupChat() {
     setChatError('');
 
     try {
-      const sent = await groupsApi.sendMessage(groupId, content, token);
+      const sent = await groupsApi.sendMessage(groupId, { content }, token);
       setDraft('');
-      setMessages((current) => [...current.filter((message) => message.id !== sent.id), sent]);
+      appendSentMessage(sent);
     } catch (err) {
       setChatError(err.message);
     } finally {
@@ -177,6 +221,106 @@ export default function GroupChat() {
       event.preventDefault();
       handleSendMessage(event);
     }
+  }
+
+  async function handleLinkSubmit(event) {
+    event.preventDefault();
+    const title = linkTitle.trim();
+    const url = linkUrl.trim();
+    if ((!title || !url) || chatBusy) return;
+    if (!/^https?:\/\//i.test(url)) {
+      setChatError('O link deve começar com http:// ou https://');
+      return;
+    }
+
+    setChatBusy(true);
+    setChatError('');
+
+    try {
+      const sent = await groupsApi.sendMessage(
+        groupId,
+        { content: draft.trim(), attachment: { title, url } },
+        token,
+      );
+      setDraft('');
+      appendSentMessage(sent);
+      resetAttachments();
+    } catch (err) {
+      setChatError(err.message);
+    } finally {
+      setChatBusy(false);
+    }
+  }
+
+  async function handleFileSubmit(event) {
+    event.preventDefault();
+    if (!selectedFile || chatBusy) return;
+
+    setChatBusy(true);
+    setChatError('');
+
+    try {
+      const sent = await groupsApi.sendFileMessage(
+        groupId,
+        { file: selectedFile, content: draft.trim() },
+        token,
+      );
+      setDraft('');
+      appendSentMessage(sent);
+      resetAttachments();
+    } catch (err) {
+      setChatError(err.message);
+    } finally {
+      setChatBusy(false);
+    }
+  }
+
+  async function handleDownload(attachment) {
+    setChatError('');
+
+    try {
+      const blob = await groupsApi.downloadAttachment(groupId, attachment.id, token);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = attachment.file_name || attachment.title || 'anexo';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setChatError(err.message);
+    }
+  }
+
+  function renderAttachment(attachment, message) {
+    const sharedBy = message.is_own ? 'Você' : (message.author_name || 'Estudante');
+    const meta = attachment.kind === 'link'
+      ? `Link · compartilhado por ${sharedBy}`
+      : `${formatFileSize(attachment.file_size)} · compartilhado por ${sharedBy}`;
+
+    return (
+      <div className="chat-attachment" key={attachment.id}>
+        <span className="chat-attachment-icon" aria-hidden="true">
+          {attachment.kind === 'link' ? '🔗' : '📎'}
+        </span>
+        <div className="chat-attachment-body">
+          {attachment.kind === 'link' ? (
+            <a href={attachment.url} target="_blank" rel="noopener noreferrer">
+              {attachment.title}
+            </a>
+          ) : (
+            <button type="button" onClick={() => handleDownload(attachment)}>
+              {attachment.title}
+            </button>
+          )}
+          <span className="chat-attachment-meta">{meta}</span>
+        </div>
+        <span className="chat-attachment-arrow" aria-hidden="true">
+          {attachment.kind === 'link' ? '↗' : '⬇'}
+        </span>
+      </div>
+    );
   }
 
   let lastDay = null;
@@ -206,7 +350,7 @@ export default function GroupChat() {
         <div className="state-card">
           <span className="state-icon" aria-hidden="true">🔒</span>
           <h2>Chat restrito aos integrantes</h2>
-          <p>Entre no grupo para conversar com os demais participantes.</p>
+          <p>Entre no grupo para conversar e compartilhar materiais.</p>
           <Link className="button button-primary" to={`/groups/${groupId}`}>
             Ver o grupo
           </Link>
@@ -268,7 +412,7 @@ export default function GroupChat() {
               <div className="chat-thread-empty">
                 <span className="chat-empty-icon" aria-hidden="true">💬</span>
                 <h2>Nenhuma mensagem ainda</h2>
-                <p>Envie a primeira mensagem para começar a conversa.</p>
+                <p>Envie uma mensagem ou anexe um material para começar a conversa.</p>
               </div>
             ) : (
               messages.map((message) => {
@@ -295,7 +439,14 @@ export default function GroupChat() {
                             {message.author_name || 'Estudante'}
                           </span>
                         )}
-                        <p>{message.content}</p>
+                        {message.content && <p>{message.content}</p>}
+                        {message.attachments?.length > 0 && (
+                          <div className="chat-attachments">
+                            {message.attachments.map((attachment) =>
+                              renderAttachment(attachment, message),
+                            )}
+                          </div>
+                        )}
                         <span className="chat-bubble-time">
                           {messageTime(message.created_at)}
                         </span>
@@ -307,8 +458,103 @@ export default function GroupChat() {
             )}
           </div>
 
+          {attachOpen && (
+            <div className="chat-attach-panel">
+              <div className="chat-attach-tabs">
+                <button
+                  type="button"
+                  className={attachMode === 'link' ? 'active' : ''}
+                  onClick={() => setAttachMode('link')}
+                >
+                  🔗 Link
+                </button>
+                <button
+                  type="button"
+                  className={attachMode === 'file' ? 'active' : ''}
+                  onClick={() => setAttachMode('file')}
+                >
+                  📎 Arquivo
+                </button>
+                <button
+                  type="button"
+                  className="chat-attach-close"
+                  onClick={resetAttachments}
+                  aria-label="Fechar anexo"
+                  title="Fechar anexo"
+                >
+                  ×
+                </button>
+              </div>
+
+              {attachMode === 'link' ? (
+                <form className="chat-attach-form" onSubmit={handleLinkSubmit}>
+                  <label className="sr-only" htmlFor="chat-attach-title">
+                    Título do link
+                  </label>
+                  <input
+                    id="chat-attach-title"
+                    maxLength={120}
+                    value={linkTitle}
+                    onChange={(event) => setLinkTitle(event.target.value)}
+                    placeholder="Título (ex.: Resumo de funções)"
+                  />
+                  <label className="sr-only" htmlFor="chat-attach-url">
+                    Endereço do link
+                  </label>
+                  <input
+                    id="chat-attach-url"
+                    type="url"
+                    maxLength={2048}
+                    value={linkUrl}
+                    onChange={(event) => setLinkUrl(event.target.value)}
+                    placeholder="https://..."
+                  />
+                  <button
+                    type="submit"
+                    className="button button-primary button-small"
+                    disabled={chatBusy || !linkTitle.trim() || !linkUrl.trim()}
+                  >
+                    {chatBusy ? 'Enviando...' : 'Compartilhar link'}
+                  </button>
+                </form>
+              ) : (
+                <form className="chat-attach-form" onSubmit={handleFileSubmit}>
+                  <input
+                    ref={fileInputRef}
+                    className="sr-only"
+                    id="chat-attach-file"
+                    type="file"
+                    onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+                  />
+                  <label className="chat-attach-file" htmlFor="chat-attach-file">
+                    {selectedFile ? selectedFile.name : 'Escolher arquivo'}
+                  </label>
+                  <span className="chat-attach-hint">Até 10 MB</span>
+                  <button
+                    type="submit"
+                    className="button button-primary button-small"
+                    disabled={chatBusy || !selectedFile}
+                  >
+                    {chatBusy ? 'Enviando...' : 'Enviar arquivo'}
+                  </button>
+                </form>
+              )}
+              <p className="chat-attach-hint chat-attach-caption-hint">
+                Você pode escrever uma legenda no campo de mensagem abaixo.
+              </p>
+            </div>
+          )}
+
           <form className="chat-composer" onSubmit={handleSendMessage}>
-            <span className="chat-composer-plus" aria-hidden="true">+</span>
+            <button
+              type="button"
+              className={`chat-composer-plus${attachOpen ? ' active' : ''}`}
+              onClick={() => setAttachOpen((open) => !open)}
+              aria-label="Anexar link ou arquivo"
+              title="Anexar link ou arquivo"
+            >
+              +
+            </button>
             <label className="sr-only" htmlFor="chat-message">
               Mensagem para o grupo
             </label>
