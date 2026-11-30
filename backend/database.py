@@ -117,6 +117,61 @@ _SCHEMA_STATEMENTS = (
     CREATE INDEX IF NOT EXISTS group_attachments_message
         ON group_attachments (message_id, id)
     """,
+    """
+    CREATE TABLE IF NOT EXISTS group_questionnaires (
+        id SERIAL PRIMARY KEY,
+        group_id INTEGER NOT NULL
+            REFERENCES study_groups(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        created_by INTEGER NOT NULL
+            REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS group_questionnaires_group_created
+        ON group_questionnaires (group_id, created_at DESC, id DESC)
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS group_quiz_questions (
+        id SERIAL PRIMARY KEY,
+        questionnaire_id INTEGER NOT NULL
+            REFERENCES group_questionnaires(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
+        prompt TEXT NOT NULL,
+        options TEXT[] NOT NULL,
+        correct_option INTEGER NOT NULL
+            CHECK (correct_option >= 0 AND correct_option < array_length(options, 1)),
+        UNIQUE (questionnaire_id, position)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS group_quiz_responses (
+        id SERIAL PRIMARY KEY,
+        questionnaire_id INTEGER NOT NULL
+            REFERENCES group_questionnaires(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL
+            REFERENCES users(id) ON DELETE CASCADE,
+        score INTEGER NOT NULL CHECK (score >= 0),
+        submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (questionnaire_id, user_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS group_quiz_answers (
+        response_id INTEGER NOT NULL
+            REFERENCES group_quiz_responses(id) ON DELETE CASCADE,
+        question_id INTEGER NOT NULL
+            REFERENCES group_quiz_questions(id) ON DELETE CASCADE,
+        selected_option INTEGER NOT NULL CHECK (selected_option >= 0),
+        is_correct BOOLEAN NOT NULL,
+        PRIMARY KEY (response_id, question_id)
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS group_quiz_responses_questionnaire_score
+        ON group_quiz_responses (questionnaire_id, score DESC)
+    """,
     # Idempotent upgrade for databases created before the join policy existed.
     """
     ALTER TABLE study_groups ADD COLUMN IF NOT EXISTS join_policy TEXT NOT NULL

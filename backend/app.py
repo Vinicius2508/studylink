@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import FRONTEND_ORIGINS
 from backend.database import init_db
-from backend.routers import auth, groups, profiles, students, users
+from backend.routers import auth, groups, profiles, quiz, students, users
 
 
 @asynccontextmanager
@@ -26,7 +26,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for router in (auth.router, users.router, profiles.router, students.router, groups.router):
+for router in (
+    auth.router,
+    users.router,
+    profiles.router,
+    students.router,
+    groups.router,
+    quiz.router,
+):
     app.include_router(router)
 
 

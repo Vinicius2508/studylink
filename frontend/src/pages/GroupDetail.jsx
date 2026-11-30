@@ -135,9 +135,17 @@ export default function GroupDetail() {
         </div>
         <div className="page-heading-actions">
           {group?.is_member && (
-            <Link className="button button-primary" to={`/groups/${groupId}/chat`}>
-              Abrir chat
-            </Link>
+            <>
+              <Link className="button button-primary" to={`/groups/${groupId}/chat`}>
+                Abrir chat
+              </Link>
+              <Link
+                className="button button-outline"
+                to={`/groups/${groupId}/questionnaires`}
+              >
+                Questionários
+              </Link>
+            </>
           )}
           <Link className="button button-outline" to="/groups">
             ← Voltar para grupos

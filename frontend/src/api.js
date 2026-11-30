@@ -212,3 +212,37 @@ export const groupsApi = {
     );
   },
 };
+
+export const quizApi = {
+  create(groupId, { title, questions }, token) {
+    return apiFetch(`/groups/${encodeURIComponent(groupId)}/questionnaires`, {
+      method: 'POST',
+      token,
+      body: { title, questions },
+    });
+  },
+
+  list(groupId, token) {
+    return apiFetch(`/groups/${encodeURIComponent(groupId)}/questionnaires`, { token });
+  },
+
+  get(questionnaireId, token) {
+    return apiFetch(`/questionnaires/${encodeURIComponent(questionnaireId)}`, { token });
+  },
+
+  submit(questionnaireId, answers, token) {
+    return apiFetch(`/questionnaires/${encodeURIComponent(questionnaireId)}/answers`, {
+      method: 'POST',
+      token,
+      body: { answers },
+    });
+  },
+
+  result(questionnaireId, token) {
+    return apiFetch(`/questionnaires/${encodeURIComponent(questionnaireId)}/result`, { token });
+  },
+
+  ranking(questionnaireId, token) {
+    return apiFetch(`/questionnaires/${encodeURIComponent(questionnaireId)}/ranking`, { token });
+  },
+};
